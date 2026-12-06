@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Toronto Auto Theft: Time of Day Predictor{% endblock %}</title>
+<script>
+  var stashed = null;
+  try { stashed = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = stashed || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+<style>
+  :root { --ink: #1b2230; --muted: #667085; --line: #e4e8ee; --bg: #f3f4f7; --card: #ffffff; --field: #fbfcfd; --track: #eef1f5; --barfill: #c5cdd9; --chip: #e9edf2; --fcard: rgba(255, 255, 255, 0.94); --fcard-m: #f6f7f9; --err-bg: #fff4f2; --err-ink: #a3321d; --err-line: #ffd2c8; --accent: #ff6b3d; --accent-deep: #e5532a; --shadow: 0 14px 40px rgba(20, 30, 50, 0.10); }
+  html[data-theme="dark"] { color-scheme: dark; --ink: #eef1f6; --muted: #9aa5ba; --line: #2b3448; --bg: #0c1018; --card: #161c2a; --field: #1c2335; --track: #263047; --barfill: #4b5873; --chip: #263047; --fcard: rgba(22, 28, 42, 0.92); --fcard-m: #1d2535; --err-bg: #2c1b1c; --err-ink: #ff9d8a; --err-line: #5b2c28; --accent-deep: #ff8a63; --shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; transition: background 0.25s, color 0.25s; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 56px; }
+  a { color: var(--accent-deep); }
+
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 0.82rem; font-weight: 600; color: var(--ink); text-decoration: none; }
+  .pill.brand { font-weight: 700; }
+  .pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .pill i.ok { background: #2fbf71; box-shadow: 0 0 0 4px rgba(47, 191, 113, 0.18); }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  a.pill:hover, button.pill:hover { border-color: var(--accent); }
+  button.pill { font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+  html[data-theme="dark"] .when-light, html:not([data-theme="dark"]) .when-dark { display: none; }
+  h1 { font-size: clamp(1.7rem, 4.4vw, 2.6rem); line-height: 1.1; margin: 0 0 6px; letter-spacing: -0.02em; }
+  p.lede { color: var(--muted); margin: 0 0 18px; max-width: 620px; }
+
+  .stage { --sky-top: #edf1f7; --sky-bottom: #fafbfd; --orb: #ffe2c7; --orb-halo: rgba(255, 226, 199, 0.5); --orb-glow: rgba(255, 226, 199, 0.6); --orb-x: 84%; --orb-y: 22%; --stars: 0; --cloud: 0.95; --giant: rgba(27, 34, 48, 0.07);
+    --lawn: #a8dc9f; --walk: #e8ecf2; --roadc: #626d7c; --dash: #f6f8fb; --wt: #f7f8fb; --wl: #f0f2f6; --wr: #dce1e9; --rl: #e8764d; --win: #bfe0ff; --door: #8a6a4b; --slabl: #c4cbd6; --slabr: #a9b3c1; --rockl: #9b8f86; --rockr: #7f746d; --leaf: #4fae63; --leafhi: #7fd08c; --trunk: #8a6a4b; --pt: #dfe5ee; --pl: #c3ccd8; --pr: #a9b3c1; --glass: #cfe8ff; --tire: #20242e; --hub: #cfd6e2; --headl: #fff3b0; --beamo: 0; --poolo: 0; --lampo: 0; --shadowc: rgba(20, 30, 50, 0.22);
+    position: relative; border-radius: 32px; overflow: hidden; margin-bottom: 20px; box-shadow: var(--shadow); isolation: isolate; background: var(--sky-bottom); }
+  .stage[data-band="Night"], html[data-theme="dark"] .stage[data-band="idle"] { --sky-top: #0b1330; --sky-bottom: #2b3a78; --orb: #f4f1e2; --orb-halo: rgba(244, 241, 226, 0.16); --orb-glow: rgba(210, 220, 255, 0.45); --orb-x: 63%; --orb-y: 17%; --stars: 1; --cloud: 0.12; --giant: rgba(255, 255, 255, 0.09);
+    --lawn: #25465a; --walk: #3a4768; --roadc: #171d33; --dash: #8d96b8; --wt: #3c4b7c; --wl: #34426e; --wr: #27345c; --rl: #8a4151; --win: #ffd877; --door: #14192e; --slabl: #1d2748; --slabr: #141c3a; --rockl: #1b2240; --rockr: #121830; --leaf: #2b6a5a; --leafhi: #3f8a73; --trunk: #4a3b34; --pt: #6e7aa3; --pl: #5a6690; --pr: #47527a; --glass: #9fb8e8; --beamo: 0.5; --poolo: 0.35; --lampo: 0.9; --shadowc: rgba(0, 0, 0, 0.38); }
+  .stage[data-band="Morning"] { --sky-top: #ffd2a6; --sky-bottom: #cfe8ff; --orb: #ffb347; --orb-halo: rgba(255, 179, 71, 0.3); --orb-glow: rgba(255, 190, 110, 0.7); --orb-x: 14%; --orb-y: 52%; --cloud: 0.85; --giant: rgba(255, 255, 255, 0.5);
+    --lawn: #b4d98f; --walk: #f3eadf; --roadc: #6b7280; --wt: #fff4e6; --wl: #fbeedd; --wr: #ecd9c4; --rl: #e8825a; --win: #ffe7b0; --slabl: #cdbfae; --slabr: #b7a794; --rockl: #a29383; --rockr: #85766a; --leaf: #68b563; --leafhi: #8fd48a; --pt: #efe3d3; --pl: #d9c9b6; --pr: #c0ae99; }
+  .stage[data-band="Afternoon"] { --sky-top: #6fb8f5; --sky-bottom: #d8f0ff; --orb: #fff4b8; --orb-halo: rgba(255, 244, 184, 0.45); --orb-glow: rgba(255, 244, 184, 0.8); --orb-x: 72%; --orb-y: 14%; --cloud: 1; --giant: rgba(255, 255, 255, 0.55); }
+  .stage[data-band="Evening"] { --sky-top: #4a408c; --sky-bottom: #ff9b66; --orb: #ffd27a; --orb-halo: rgba(255, 210, 122, 0.35); --orb-glow: rgba(255, 170, 90, 0.75); --orb-x: 84%; --orb-y: 50%; --stars: 0.35; --cloud: 0.4; --giant: rgba(255, 255, 255, 0.2);
+    --lawn: #86a883; --walk: #d9c7d9; --roadc: #4a4268; --dash: #d9cdf2; --wt: #f1cdd2; --wl: #e8bfc6; --wr: #b98aa3; --rl: #b04f52; --win: #ffd27a; --door: #4a3040; --slabl: #8b6f93; --slabr: #6d5578; --rockl: #6f5878; --rockr: #584562; --leaf: #5b8c63; --leafhi: #7aae7f; --trunk: #5a4040; --pt: #d3c3da; --pl: #b9a6c4; --pr: #9e8aac; --beamo: 0.45; --poolo: 0.22; --lampo: 0.6; --shadowc: rgba(40, 20, 60, 0.3); }
+
+  .scene { position: relative; height: 560px; }
+  .sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom)); animation: fade 1s ease-out both; }
+  .orb { position: absolute; left: var(--orb-x); top: var(--orb-y); width: 84px; height: 84px; border-radius: 50%; background: var(--orb); box-shadow: 0 0 0 16px var(--orb-halo), 0 0 80px 28px var(--orb-glow); transform: translate(-50%, -50%); animation: rise 1.6s ease-out both; }
+  .stage[data-band="Night"] .orb, html[data-theme="dark"] .stage[data-band="idle"] .orb { background: radial-gradient(circle at 34% 38%, #dad5bf 0 8px, transparent 9px), radial-gradient(circle at 66% 64%, #dad5bf 0 6px, transparent 7px), #f4f1e2; }
+  .stars { position: absolute; inset: 0 0 45% 0; opacity: var(--stars); background-image: radial-gradient(2px 2px at 8% 22%, #fff, transparent), radial-gradient(2px 2px at 21% 58%, #fff, transparent), radial-gradient(1.5px 1.5px at 33% 18%, #fff, transparent), radial-gradient(2px 2px at 47% 46%, #fff, transparent), radial-gradient(1.5px 1.5px at 58% 14%, #fff, transparent), radial-gradient(2px 2px at 69% 62%, #fff, transparent), radial-gradient(1.5px 1.5px at 91% 40%, #fff, transparent), radial-gradient(2px 2px at 96% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 14% 80%, #fff, transparent), radial-gradient(2px 2px at 78% 84%, #fff, transparent); animation: twinkle 3.2s ease-in-out infinite; }
+  .giant { position: absolute; left: 0; right: 0; top: 7%; text-align: center; font-weight: 900; font-size: clamp(48px, 14.6vw, 196px); line-height: 1; letter-spacing: -0.045em; color: var(--giant); white-space: nowrap; user-select: none; animation: giantdrift 16s ease-in-out infinite alternate; }
+  .cloud { position: absolute; width: 110px; height: 30px; border-radius: 999px; background: #fff; opacity: var(--cloud); animation: drift 50s linear infinite; }
+  .cloud::before, .cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+  .cloud::before { width: 46px; height: 46px; left: 16px; top: -23px; }
+  .cloud::after { width: 34px; height: 34px; left: 58px; top: -15px; }
+  .cloud.one { top: 70px; left: -160px; }
+  .cloud.two { top: 190px; left: -160px; animation-duration: 70s; animation-delay: -32s; transform: scale(0.75); }
+  .cloud.front { top: auto; bottom: 18px; left: -160px; animation-duration: 38s; animation-delay: -12s; transform: scale(1.5); z-index: 2; opacity: calc(var(--cloud) * 0.9); }
+
+  .iso { position: absolute; left: 50%; bottom: 20px; width: min(700px, 96%); transform: translateX(-50%); overflow: visible; }
+  .island { animation: hover 7s ease-in-out infinite; }
+  .lawn { fill: var(--lawn); } .walk { fill: var(--walk); } .road { fill: var(--roadc); } .stripe { fill: var(--dash); opacity: 0.85; }
+  .slabl { fill: var(--slabl); } .slabr { fill: var(--slabr); } .rockl { fill: var(--rockl); } .rockr { fill: var(--rockr); }
+  .wt { fill: var(--wt); } .wl { fill: var(--wl); } .wr { fill: var(--wr); } .rl { fill: var(--rl); } .win { fill: var(--win); } .door { fill: var(--door); }
+  .leaf { fill: var(--leaf); } .leafhi { fill: var(--leafhi); opacity: 0.75; } .trunk { stroke: var(--trunk); stroke-width: 5; stroke-linecap: round; }
+  .shadow { fill: var(--shadowc); }
+  .dash { stroke: var(--dash); stroke-width: 3; stroke-dasharray: 12 12; animation: dashmove 0.6s linear infinite; }
+  .pt { fill: var(--pt); } .pl { fill: var(--pl); } .pr { fill: var(--pr); }
+  .ct { fill: #ff8a5c; } .cl { fill: #ff6b3d; } .cr { fill: #e5532a; }
+  .glass { fill: var(--glass); } .tire { fill: var(--tire); } .hub { fill: var(--hub); } .headl { fill: var(--headl); }
+  .beam { fill: rgba(255, 244, 176, 1); opacity: calc(var(--beamo) * 0.55); }
+  .pool { fill: rgba(255, 212, 120, 1); opacity: calc(var(--poolo) * 0.5); }
+  .pole { stroke: #8791a3; stroke-width: 3; stroke-linecap: round; }
+  .lamp { fill: #fff6d6; } .lampglow { fill: rgba(255, 236, 160, 1); opacity: calc(var(--lampo) * 0.35); }
+  .getaway { animation: flee 7s ease-in-out infinite, bob 0.5s ease-in-out infinite; }
+  .thiefwrap { animation: chase 7s ease-in-out infinite; }
+  .runner { transform-origin: 40px 100px; transform: rotate(9deg); animation: stride 0.36s ease-in-out infinite; }
+  .leg, .arm { transform-origin: 40px 60px; }
+  .arm { transform-origin: 40px 34px; }
+  .leg.front { animation: swing 0.36s ease-in-out infinite; }
+  .leg.back { animation: swing 0.36s ease-in-out infinite reverse; }
+  .arm.front { animation: reach 0.36s ease-in-out infinite; }
+  .arm.back { animation: reach 0.36s ease-in-out infinite reverse; }
+  .sack { transform-origin: 28px 40px; animation: sway 0.36s ease-in-out infinite; }
+
+  .floaters { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .fcard { position: absolute; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 22px; background: var(--fcard); box-shadow: 0 12px 30px rgba(15, 25, 50, 0.18); animation: pop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both, floaty 6s ease-in-out 0.7s infinite; }
+  html[data-theme="dark"] .fcard { border: 1px solid rgba(255, 255, 255, 0.10); }
+  .fcard small { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .fcard strong { display: block; font-size: 1.35rem; line-height: 1.2; letter-spacing: -0.01em; }
+  .fcard span { display: block; font-size: 0.82rem; color: var(--muted); }
+  .fcard.a { top: 28px; left: 28px; }
+  .fcard.b { top: 44px; right: 28px; animation-delay: 0.1s, 1.2s; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 190px; }
+  .fcard.c { right: 28px; bottom: 36px; background: #151b28; color: #fff; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 210px; animation-delay: 0.2s, 2.4s; }
+  .fcard.c small, .fcard.c span { color: #9aa6ba; }
+  .fcard.d { left: 28px; bottom: 36px; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 200px; animation-delay: 0.3s, 3.6s; }
+  .fcard.d span { color: var(--ink); font-weight: 600; font-size: 0.84rem; }
+  .fcard.d span em { font-style: normal; color: var(--muted); font-weight: 500; }
+  .live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; margin-right: 6px; vertical-align: 1px; animation: blink 1.4s ease-in-out infinite; }
+  .ring { --p: 0; position: relative; flex: none; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--track) 0); }
+  .ring::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--card); }
+  .ring b { position: relative; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+  .big { font-size: 2.1rem !important; font-variant-numeric: tabular-nums; }
+  .meter { width: 100%; height: 8px; border-radius: 999px; background: #2a3346; overflow: hidden; margin-top: 4px; }
+  .meter i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #ff9a3d); transform-origin: left; animation: grow 1s ease-out both; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .card { background: var(--card); border-radius: 26px; padding: 24px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 1.05rem; margin: 0 0 14px; letter-spacing: -0.01em; }
+  .error { background: var(--err-bg); color: var(--err-ink); border: 1px solid var(--err-line); margin-bottom: 20px; }
+  .hint { color: var(--muted); margin: 0; font-size: 0.92rem; }
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 58px; gap: 12px; align-items: center; margin: 12px 0; font-size: 0.95rem; }
+  .bar-row b { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { height: 14px; background: var(--track); border-radius: 999px; overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: 999px; background: var(--barfill); transform-origin: left; animation: grow 0.9s ease-out both; }
+  .bar.top span { background: linear-gradient(90deg, var(--accent), #ff9a3d); }
+  .bar-row.top { font-weight: 700; }
+
+  form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  label { display: flex; flex-direction: column; min-width: 0; gap: 6px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+  .wide { grid-column: 1 / -1; }
+  select, input { width: 100%; min-width: 0; font: inherit; font-weight: 500; color: var(--ink); padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); transition: border-color 0.15s, box-shadow 0.15s; }
+  select { appearance: none; -webkit-appearance: none; padding-right: 42px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5l6 6 6-6' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; }
+  select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(255, 107, 61, 0.18); }
+  form button, .btn { grid-column: 1 / -1; display: block; text-align: center; text-decoration: none; font: inherit; font-weight: 700; font-size: 1.02rem; padding: 15px; border: 0; border-radius: 999px; color: #fff; cursor: pointer; background: linear-gradient(90deg, var(--accent), #ff8a3d); box-shadow: 0 10px 22px rgba(255, 107, 61, 0.32); transition: transform 0.15s, box-shadow 0.15s; }
+  form button:hover, .btn:hover { transform: translateY(-2px); box-shadow: 0 14px 26px rgba(255, 107, 61, 0.38); }
+  form button:active, .btn:active { transform: translateY(0); }
+  .facts { margin: 0 0 18px; display: grid; gap: 10px; }
+  .facts div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+  .facts div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .facts dt { color: var(--muted); font-weight: 600; font-size: 0.82rem; padding-top: 1px; }
+  .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: var(--chip); font-size: 0.82rem; font-weight: 600; }
+  .chip em { font-style: normal; color: var(--muted); font-weight: 500; }
+  .note { color: var(--muted); font-size: 0.84rem; margin: 0 0 10px; }
+  .note:last-child { margin-bottom: 0; }
+  code { background: var(--chip); padding: 1px 6px; border-radius: 6px; }
+
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rise { from { transform: translate(-50%, 50px); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+  @keyframes twinkle { 0%, 100% { opacity: calc(var(--stars) * 1); } 50% { opacity: calc(var(--stars) * 0.45); } }
+  @keyframes drift { to { transform: translateX(1500px); } }
+  @keyframes giantdrift { from { transform: translateX(-18px); } to { transform: translateX(18px); } }
+  @keyframes hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  @keyframes dashmove { to { stroke-dashoffset: 24; } }
+  @keyframes flee { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(24px, 14px); } }
+  @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.6px; } }
+  @keyframes chase { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(44px, 26px); } }
+  @keyframes stride { 0%, 100% { transform: rotate(9deg) translateY(0); } 50% { transform: rotate(9deg) translateY(-4px); } }
+  @keyframes swing { from { transform: rotate(-42deg); } to { transform: rotate(42deg); } }
+  @keyframes reach { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+  @keyframes sway { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes floaty { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    .nav, .links { gap: 6px; }
+    .pill { padding: 7px 12px; font-size: 0.78rem; }
+    button.pill { font-size: 0.78rem; }
+    .scene { height: 360px; }
+    .giant { top: 6%; }
+    .iso { bottom: 10px; width: 108%; }
+    .floaters { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; background: var(--card); }
+    .fcard { position: static; min-width: 0 !important; padding: 12px 14px; box-shadow: 0 6px 16px rgba(15, 25, 50, 0.1); background: var(--fcard-m); }
+    .fcard.c { background: #151b28; }
+    .fcard.a { grid-column: 1 / -1; }
+  }
+  @media (max-width: 600px) { form { grid-template-columns: minmax(0, 1fr); } .bar-row { grid-template-columns: 80px 1fr 52px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  {% set ranges = {"Night": "0 to 5", "Morning": "6 to 11", "Afternoon": "12 to 17", "Evening": "18 to 23"} %}
+  {% set ns = namespace(best_p=-1, second='', second_p=-1) %}
+  {% if result %}
+    {% for band in bands %}
+      {% set p = result.probabilities[band] * 100 %}
+      {% if band == result.time_band %}
+        {% set ns.best_p = p %}
+      {% elif p > ns.second_p %}
+        {% set ns.second = band %}{% set ns.second_p = p %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+
+  <nav class="nav">
+    <a class="pill brand" href="/"><i></i>Toronto Auto Theft</a>
+    <span class="links">
+      <a class="pill" href="/docs">API docs</a>
+      <a class="pill" href="/model">Model info</a>
+      <a class="pill" href="/status"><i class="ok"></i>Health</a>
+      <button class="pill" id="theme" type="button" aria-label="Switch between light and dark mode"><span class="when-light">Dark mode</span><span class="when-dark">Light mode</span></button>
+    </span>
+  </nav>
+
+  {% block hero %}{% endblock %}
+
+  {% block stage %}
+  <section class="stage" data-band="{{ result.time_band if result else 'idle' }}">
+    <div class="scene">
+      <div class="sky"></div>
+      <div class="stars"></div>
+      <div class="orb"></div>
+      <div class="giant" aria-hidden="true">{{ result.time_band|upper if result else 'WHEN?' }}</div>
+      <div class="cloud one"></div>
+      <div class="cloud two"></div>
+      <svg class="iso" viewBox="0 0 680 420" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+<g class="island">
+<polygon class="slabl" points="75.9,212.8 399.8,399.8 399.8,376.0 75.9,189.0"/>
+<polygon class="slabr" points="605.9,280.8 399.8,399.8 399.8,376.0 605.9,257.0"/>
+<polygon class="lawn" points="282.0,70.0 605.9,257.0 399.8,376.0 75.9,189.0"/>
+<polygon class="walk" points="205.4,113.5 529.3,300.5 511.7,310.7 187.8,123.7"/>
+<polygon class="walk" points="128.9,157.7 452.8,344.7 435.1,354.9 111.2,167.9"/>
+<polygon class="road" points="187.8,123.4 511.7,310.4 452.8,344.4 128.9,157.4"/>
+<line class="dash" x1="158.3" y1="140.0" x2="482.2" y2="327.0"/>
+<polygon class="stripe" points="211.3,140.0 217.2,143.4 164.2,174.0 158.3,170.6"/>
+<polygon class="stripe" points="221.3,145.8 227.2,149.2 174.2,179.8 168.3,176.4"/>
+<polygon class="stripe" points="231.4,151.6 237.2,155.0 184.2,185.6 178.4,182.2"/>
+<polygon class="stripe" points="241.4,157.4 247.3,160.8 194.3,191.4 188.4,188.0"/>
+<polygon class="stripe" points="251.4,163.2 257.3,166.6 204.3,197.2 198.4,193.8"/>
+<polygon class="wl" points="234.9,124.4 311.4,168.6 311.4,104.0 234.9,59.8"/>
+<polygon class="wr" points="367.4,136.3 311.4,168.6 311.4,104.0 367.4,71.7"/>
+<polygon class="wt" points="290.8,27.5 367.4,71.7 311.4,104.0 234.9,59.8"/>
+<polygon class="wr" points="367.4,71.7 311.4,104.0 339.4,53.8"/>
+<polygon class="rl" points="234.9,59.8 311.4,104.0 339.4,53.8 262.9,9.7"/>
+<polygon class="wl" points="234.9,59.8 262.9,9.7 290.8,27.5" opacity="0"/>
+<polygon class="win" points="243.7,97.2 258.4,105.7 258.4,85.0 243.7,76.5"/>
+<polygon class="win" points="282.0,119.3 296.7,127.8 296.7,107.1 282.0,98.6"/>
+<polygon class="door" points="265.8,142.2 280.5,150.8 280.5,121.0 265.8,112.5"/>
+<polygon class="win" points="355.6,110.8 340.9,119.3 340.9,98.6 355.6,90.1"/>
+<ellipse class="shadow" cx="342.4" cy="169.4" rx="12.6" ry="6.3"/>
+<line class="trunk" x1="342.4" y1="169.4" x2="342.4" y2="135.4"/>
+<circle class="leaf" cx="342.4" cy="128.4" r="14.0"/>
+<circle class="leafhi" cx="338.2" cy="123.5" r="7.7"/>
+<polygon class="wl" points="340.9,185.6 429.2,236.6 429.2,151.6 340.9,100.6"/>
+<polygon class="wr" points="488.1,202.6 429.2,236.6 429.2,151.6 488.1,117.6"/>
+<polygon class="wt" points="399.8,66.6 488.1,117.6 429.2,151.6 340.9,100.6"/>
+<polygon class="wr" points="488.1,117.6 429.2,151.6 458.7,97.2"/>
+<polygon class="rl" points="340.9,100.6 429.2,151.6 458.7,97.2 370.3,46.2"/>
+<polygon class="wl" points="340.9,100.6 370.3,46.2 399.8,66.6" opacity="0"/>
+<polygon class="win" points="349.7,148.2 364.4,156.7 364.4,129.5 349.7,121.0"/>
+<polygon class="win" points="373.3,161.8 388.0,170.3 388.0,143.1 373.3,134.6"/>
+<polygon class="win" points="399.8,177.1 414.5,185.6 414.5,158.4 399.8,149.9"/>
+<polygon class="door" points="374.7,205.1 389.5,213.6 389.5,174.5 374.7,166.0"/>
+<polygon class="win" points="476.3,166.9 461.6,175.4 461.6,148.2 476.3,139.7"/>
+<polygon class="win" points="455.7,178.8 441.0,187.3 441.0,160.1 455.7,151.6"/>
+<ellipse class="shadow" cx="467.5" cy="231.5" rx="14.4" ry="7.2"/>
+<line class="trunk" x1="467.5" y1="231.5" x2="467.5" y2="190.7"/>
+<circle class="leaf" cx="467.5" cy="182.7" r="16.0"/>
+<circle class="leafhi" cx="462.7" cy="177.1" r="8.8"/>
+<polygon class="wl" points="452.8,250.2 517.6,287.6 517.6,229.8 452.8,192.4"/>
+<polygon class="wr" points="570.6,257.0 517.6,287.6 517.6,229.8 570.6,199.2"/>
+<polygon class="wt" points="505.8,161.8 570.6,199.2 517.6,229.8 452.8,192.4"/>
+<polygon class="wr" points="570.6,199.2 517.6,229.8 544.1,183.9"/>
+<polygon class="rl" points="452.8,192.4 517.6,229.8 544.1,183.9 479.3,146.5"/>
+<polygon class="wl" points="452.7,192.4 479.3,146.5 505.8,161.8" opacity="0"/>
+<polygon class="win" points="461.6,226.4 476.3,234.9 476.3,216.4 461.6,207.9"/>
+<polygon class="win" points="488.1,241.7 502.8,250.2 502.8,231.7 488.1,223.2"/>
+<polygon class="door" points="477.8,264.6 492.5,273.1 492.5,246.6 477.8,238.1"/>
+<polygon class="win" points="558.8,234.9 544.1,243.4 544.1,224.9 558.8,216.4"/>
+<g class="parked">
+<ellipse class="shadow" cx="264.3" cy="189.0" rx="44.2" ry="11.0"/>
+<polygon class="pl" points="217.2,166.6 293.8,210.8 293.8,195.1 217.2,150.9"/>
+<polygon class="pr" points="317.3,197.2 293.8,210.8 293.8,195.1 317.3,181.5"/>
+<polygon class="pt" points="240.8,137.3 317.3,181.5 293.8,195.1 217.2,150.9"/>
+<polygon class="glass" points="240.0,161.7 279.0,184.2 279.0,171.3 240.0,148.7"/>
+<polygon class="glass" points="298.4,173.0 279.0,184.2 279.0,171.3 298.4,160.1"/>
+<polygon class="pt" points="259.4,137.5 298.4,160.1 279.0,171.3 240.0,148.7"/>
+<polygon class="headl" points="315.0,194.4 310.3,197.2 310.3,193.1 315.0,190.4"/>
+<polygon class="headl" points="300.8,202.6 296.1,205.3 296.1,201.2 300.8,198.5"/>
+<polygon class="tire" points="241.7,179.3 241.4,176.9 240.6,174.5 239.3,172.1 237.7,169.9 235.9,168.2 233.9,167.1 232.1,166.7 230.5,166.9 229.2,167.9 228.4,169.4 228.1,171.5 228.4,173.9 229.2,176.3 230.5,178.7 232.1,180.9 233.9,182.6 235.9,183.7 237.7,184.1 239.3,183.9 240.6,182.9 241.4,181.4"/>
+<polygon class="tire" points="282.9,203.1 282.6,200.7 281.8,198.3 280.5,195.9 278.9,193.7 277.1,192.0 275.1,190.9 273.3,190.5 271.7,190.7 270.4,191.7 269.6,193.2 269.3,195.3 269.6,197.7 270.4,200.1 271.7,202.5 273.3,204.7 275.1,206.4 277.1,207.5 278.9,207.9 280.5,207.7 281.8,206.7 282.6,205.2"/>
+<polygon class="hub" points="237.8,177.1 237.7,176.1 237.3,175.0 236.8,174.0 236.1,173.0 235.3,172.3 234.4,171.8 233.6,171.6 232.9,171.7 232.4,172.1 232.0,172.8 231.9,173.7 232.0,174.7 232.4,175.8 232.9,176.9 233.6,177.8 234.4,178.5 235.3,179.0 236.1,179.2 236.8,179.1 237.3,178.7 237.7,178.0"/>
+<polygon class="hub" points="279.0,200.9 278.9,199.9 278.6,198.8 278.0,197.8 277.3,196.8 276.5,196.1 275.7,195.6 274.9,195.4 274.2,195.5 273.6,195.9 273.3,196.6 273.1,197.5 273.3,198.5 273.6,199.6 274.2,200.7 274.9,201.6 275.7,202.3 276.5,202.8 277.3,203.0 278.0,202.9 278.6,202.5 278.9,201.8"/>
+</g>
+<polygon class="beam" points="402.7,291.0 388.0,299.5 445.4,346.3 483.7,324.2"/>
+<g class="thiefwrap">
+<ellipse class="shadow" cx="257.0" cy="217.1" rx="17" ry="7"/>
+<g transform="translate(257.0 217.1) scale(0.72) translate(-40 -100)">
+<g class="runner">
+<g class="sack">
+<path d="M12 34 Q-2 40 4 56 Q10 68 26 62 Q34 52 30 38 Z" fill="#c98f52"/>
+<path d="M24 33 L30 38 L17 40 Z" fill="#a9733b"/>
+<text x="9" y="56" font-size="16" font-weight="700" fill="#fff" font-family="Arial, sans-serif">$</text>
+</g>
+<g class="leg back">
+<line x1="40" y1="60" x2="40" y2="92" stroke="#2b3445" stroke-width="9" stroke-linecap="round"/>
+<ellipse cx="45" cy="97" rx="9" ry="4.5" fill="#111"/>
+</g>
+<rect x="28" y="28" width="24" height="34" rx="9" fill="#20242d"/>
+<rect x="28" y="37" width="24" height="3" fill="#fff"/>
+<rect x="28" y="45" width="24" height="3" fill="#fff"/>
+<rect x="28" y="53" width="24" height="3" fill="#fff"/>
+<g class="arm back">
+<line x1="40" y1="34" x2="28" y2="50" stroke="#20242d" stroke-width="7" stroke-linecap="round"/>
+<circle cx="28" cy="50" r="4" fill="#f2c9a6"/>
+</g>
+<circle cx="40" cy="16" r="12" fill="#f2c9a6"/>
+<path d="M28 14 Q28 2 40 2 Q52 2 52 14 Z" fill="#20242d"/>
+<rect x="28" y="11" width="24" height="4" fill="#3a4152"/>
+<rect x="29" y="15" width="23" height="7" rx="3.5" fill="#20242d"/>
+<ellipse cx="35" cy="18.5" rx="2.4" ry="2.1" fill="#fff"/>
+<ellipse cx="46" cy="18.5" rx="2.4" ry="2.1" fill="#fff"/>
+<g class="leg front">
+<line x1="40" y1="60" x2="40" y2="92" stroke="#3b4660" stroke-width="9" stroke-linecap="round"/>
+<ellipse cx="45" cy="97" rx="9" ry="4.5" fill="#111"/>
+</g>
+<g class="arm front">
+<line x1="40" y1="34" x2="64" y2="40" stroke="#20242d" stroke-width="7" stroke-linecap="round"/>
+<circle cx="65" cy="40" r="4.5" fill="#f2c9a6"/>
+</g>
+</g>
+</g>
+</g>
+<g class="getaway">
+<ellipse class="shadow" cx="355.6" cy="275.7" rx="44.2" ry="11.0"/>
+<polygon class="cl" points="308.5,253.3 385.1,297.5 385.1,281.8 308.5,237.6"/>
+<polygon class="cr" points="408.6,283.9 385.1,297.5 385.1,281.8 408.6,268.2"/>
+<polygon class="ct" points="332.1,224.0 408.6,268.2 385.1,281.8 308.5,237.6"/>
+<polygon class="glass" points="331.2,248.4 370.3,270.9 370.3,258.0 331.2,235.4"/>
+<polygon class="glass" points="389.7,259.7 370.3,270.9 370.3,258.0 389.7,246.8"/>
+<polygon class="ct" points="350.7,224.2 389.7,246.8 370.3,258.0 331.2,235.4"/>
+<polygon class="headl" points="406.3,281.1 401.5,283.9 401.5,279.8 406.3,277.1"/>
+<polygon class="headl" points="392.1,289.3 387.4,292.0 387.4,287.9 392.1,285.2"/>
+<polygon class="tire" points="332.9,266.0 332.7,263.6 331.9,261.2 330.6,258.8 329.0,256.6 327.1,254.9 325.2,253.8 323.4,253.4 321.7,253.6 320.5,254.6 319.7,256.1 319.4,258.2 319.7,260.6 320.5,263.0 321.7,265.4 323.4,267.6 325.2,269.3 327.1,270.4 329.0,270.8 330.6,270.6 331.9,269.6 332.7,268.1"/>
+<polygon class="tire" points="374.2,289.8 373.9,287.4 373.1,285.0 371.8,282.6 370.2,280.4 368.4,278.7 366.4,277.6 364.6,277.2 363.0,277.4 361.7,278.4 360.9,279.9 360.6,282.0 360.9,284.4 361.7,286.8 363.0,289.2 364.6,291.4 366.4,293.1 368.4,294.2 370.2,294.6 371.8,294.4 373.1,293.4 373.9,291.9"/>
+<polygon class="hub" points="329.1,263.8 329.0,262.8 328.6,261.7 328.1,260.7 327.4,259.7 326.6,259.0 325.7,258.5 324.9,258.3 324.2,258.4 323.7,258.8 323.3,259.5 323.2,260.4 323.3,261.4 323.7,262.5 324.2,263.6 324.9,264.5 325.7,265.2 326.6,265.7 327.4,265.9 328.1,265.8 328.6,265.4 329.0,264.7"/>
+<polygon class="hub" points="370.3,287.6 370.2,286.6 369.8,285.5 369.3,284.5 368.6,283.5 367.8,282.8 366.9,282.3 366.1,282.1 365.4,282.2 364.9,282.6 364.5,283.3 364.4,284.2 364.5,285.2 364.9,286.3 365.4,287.4 366.1,288.3 366.9,289.0 367.8,289.5 368.6,289.7 369.3,289.6 369.8,289.2 370.2,288.5"/>
+</g>
+<polygon class="pool" points="337.9,258.0 327.0,263.1 314.4,266.6 300.8,268.4 286.8,268.4 273.1,266.6 260.5,263.1 249.6,258.0 240.9,251.7 234.8,244.4 231.7,236.6 231.7,228.5 234.8,220.6 240.9,213.3 249.6,207.0 260.5,202.0 273.1,198.5 286.8,196.7 300.8,196.7 314.4,198.5 327.0,202.0 337.9,207.0 346.7,213.3 352.7,220.6 355.8,228.5 355.8,236.6 352.7,244.4 346.7,251.7"/>
+<line class="pole" x1="265.8" y1="249.4" x2="265.8" y2="157.6"/>
+<line class="pole" x1="265.8" y1="157.6" x2="282.0" y2="148.2"/>
+<circle class="lampglow" cx="282.0" cy="148.2" r="22"/>
+<circle class="lamp" cx="282.0" cy="148.2" r="5"/>
+<ellipse class="shadow" cx="136.3" cy="201.8" rx="13.5" ry="6.8"/>
+<line class="trunk" x1="136.3" y1="201.8" x2="136.3" y2="164.3"/>
+<circle class="leaf" cx="136.3" cy="156.8" r="15.0"/>
+<circle class="leafhi" cx="131.8" cy="151.6" r="8.2"/>
+<ellipse class="shadow" cx="187.8" cy="236.6" rx="10.8" ry="5.4"/>
+<line class="trunk" x1="187.8" y1="236.6" x2="187.8" y2="206.0"/>
+<circle class="leaf" cx="187.8" cy="200.0" r="12.0"/>
+<circle class="leafhi" cx="184.2" cy="195.8" r="6.6"/>
+<ellipse class="shadow" cx="396.8" cy="350.5" rx="8.1" ry="4.0"/>
+<line class="trunk" x1="396.8" y1="350.5" x2="396.8" y2="338.6"/>
+<circle class="leaf" cx="396.8" cy="334.1" r="9.0"/>
+<circle class="leafhi" cx="394.1" cy="331.0" r="5.0"/>
+</g>
+</svg>
+      <div class="cloud front"></div>
+    </div>
+
+    <div class="floaters">
+      <div class="fcard a" aria-live="polite">
+        {% if result %}
+        <div class="ring" style="--p: {{ '%.1f'|format(ns.best_p) }}"><b>{{ '%.0f'|format(ns.best_p) }}%</b></div>
+        <div><small><i class="live"></i>Top pick</small><strong class="verdict">{{ result.time_band }}</strong><span>{{ ranges[result.time_band] }} o'clock</span></div>
+        {% else %}
+        <div class="ring"><b>?</b></div>
+        <div><small><i class="live"></i>Case file</small><strong>Waiting</strong><span>Pick details below</span></div>
+        {% endif %}
+      </div>
+
+      <div class="fcard b">
+        {% if result %}
+        <small>Runner-up</small>
+        <strong>{{ ns.second }}</strong>
+        <span>{{ '%.1f'|format(ns.second_p) }}% · {{ '%.1f'|format(ns.best_p - ns.second_p) }} pts behind</span>
+        {% else %}
+        <small>Time bands</small>
+        <strong>4 choices</strong>
+        <span>Night, Morning, Afternoon, Evening</span>
+        {% endif %}
+      </div>
+
+      <div class="fcard c">
+        <small>Held-out score</small>
+        <strong class="big">{{ scores.macro_f1 }}</strong>
+        <span>macro F1 · accuracy {{ scores.accuracy }} vs {{ scores.always_evening_accuracy }} baseline</span>
+        <div class="meter"><i style="width: {{ (scores.accuracy * 100)|round(1) }}%"></i></div>
+      </div>
+
+      {% if result %}
+      <div class="fcard d">
+        <small>Case file</small>
+        <span><em>Division</em> {{ picked.DIVISION or 'Not known' }}</span>
+        <span><em>Premises</em> {{ picked.PREMISES_TYPE or 'Not known' }}</span>
+        <span><em>Day</em> {{ picked.OCC_DOW or 'Not known' }}{% if picked.OCC_YEAR %} · {{ picked.OCC_YEAR }}{% endif %}</span>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endblock %}
+
+  {% block content %}{% endblock %}
+</main>
+<script>
+  document.getElementById("theme").addEventListener("click", function () {
+    var flipped = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = flipped;
+    try { localStorage.setItem("theme", flipped); } catch (e) {}
+  });
+</script>
+</body>
+</html>

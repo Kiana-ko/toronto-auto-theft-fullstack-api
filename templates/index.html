@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block hero %}
+  <h1>Time of Day Predictor</h1>
+  <p class="lede">Describe a reported auto theft and the model guesses when it happened: Night, Morning, Afternoon or Evening.</p>
+{% endblock %}
+{% block content %}
+  {% if error %}
+  <div class="card error"><strong>Could not predict:</strong> {{ error }}</div>
+  {% endif %}
+
+  <div class="grid">
+    <div class="card">
+      <h2>Case details</h2>
+      <form method="post" action="/predict-form">
+        <label class="wide">Location type
+          <select name="LOCATION_TYPE">
+            <option value="">Not known</option>
+            {% for value in options.LOCATION_TYPE %}<option value="{{ value }}" {% if picked.LOCATION_TYPE == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Premises type
+          <select name="PREMISES_TYPE">
+            <option value="">Not known</option>
+            {% for value in options.PREMISES_TYPE %}<option value="{{ value }}" {% if picked.PREMISES_TYPE == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Police division
+          <select name="DIVISION">
+            <option value="">Not known</option>
+            {% for value in options.DIVISION %}<option value="{{ value }}" {% if picked.DIVISION == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="wide">Neighbourhood
+          <select name="NEIGHBOURHOOD_158">
+            <option value="">Not known</option>
+            {% for value in options.NEIGHBOURHOOD_158 %}<option value="{{ value }}" {% if picked.NEIGHBOURHOOD_158 == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Day of week
+          <select name="OCC_DOW">
+            <option value="">Not known</option>
+            {% for value in options.OCC_DOW %}<option value="{{ value }}" {% if picked.OCC_DOW == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Year
+          <input type="number" name="OCC_YEAR" min="2000" max="2100" placeholder="{{ year_span[1] }}" value="{{ picked.OCC_YEAR or '' }}">
+        </label>
+        <button type="submit">Predict time band</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>About the model</h2>
+      <p class="note">The four time bands, by hour of day:</p>
+      <div class="chips">
+        {% for band in bands %}<span class="chip">{{ band }} <em>{{ ranges[band] }}</em></span>{% endfor %}
+      </div>
+      <p class="hint">Pick a few details and press Predict. Anything left as "Not known" is filled with the most common training value.</p>
+      <hr style="border: 0; border-top: 1px solid var(--line); margin: 18px 0;">
+      <p class="note">Model: {{ model_name }}. On {{ "{:,}".format(scores.test_rows) }} held-out rows it scored {{ scores.accuracy }} accuracy and {{ scores.macro_f1 }} macro F1. Always guessing Evening scores {{ scores.always_evening_accuracy }} accuracy.</p>
+      <p class="note">API: <code>POST /predict</code>, <code>POST /predict-batch</code>, <code>GET /model-info</code>, interactive docs at <a href="/docs">/docs</a>.</p>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Health: Toronto Auto Theft{% endblock %}
+{% block hero %}
+  <h1>Service health</h1>
+  <p class="lede">A live check that the API is answering and the pickled model is loaded in memory.</p>
+{% endblock %}
+{% block stage %}{% endblock %}
+{% block content %}
+  <style>
+    .pulse { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+    .pulse i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--barfill); }
+    .pulse[data-state="ok"] i { background: #2fbf71; box-shadow: 0 0 0 8px rgba(47, 191, 113, 0.18); }
+    .pulse[data-state="bad"] i { background: #e5484d; box-shadow: 0 0 0 8px rgba(229, 72, 77, 0.18); }
+    .pulse[data-state="wait"] i { animation: blink 1.4s ease-in-out infinite; }
+    .pulse strong { display: block; font-size: 1.6rem; line-height: 1.2; letter-spacing: -0.01em; }
+    .pulse span { display: block; color: var(--muted); font-size: 0.9rem; }
+    .raw { margin: 0 0 18px; padding: 14px 16px; border-radius: 16px; background: var(--chip); font-size: 0.84rem; overflow: auto; }
+  </style>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Live check</h2>
+      <div class="pulse" id="pulse" data-state="wait">
+        <i></i>
+        <div><strong id="pulse-title">Checking</strong><span id="pulse-detail">Calling GET /health</span></div>
+      </div>
+      <pre class="raw" id="raw">...</pre>
+      <button class="btn" id="again" type="button" style="width: 100%;">Check again</button>
+    </div>
+
+    <div class="card">
+      <h2>Model in memory</h2>
+      <dl class="facts">
+        <div><dt>Model file</dt><dd><code>time_band_decision_tree.pkl</code></dd></div>
+        <div><dt>Loaded</dt><dd>{{ "Yes" if pulse.loaded else "No" }}</dd></div>
+        <div><dt>Built with</dt><dd>scikit-learn {{ pulse.built_with }}</dd></div>
+        <div><dt>Running</dt><dd>scikit-learn {{ pulse.running }}</dd></div>
+        <div><dt>Versions</dt><dd>{{ "Match" if pulse.built_with == pulse.running else "Different, rerun train_and_pickle.py" }}</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 20px;">
+    <h2>Endpoints</h2>
+    <dl class="facts">
+      <div><dt>GET</dt><dd><a href="/health"><code>/health</code></a> status and whether the model is loaded</dd></div>
+      <div><dt>GET</dt><dd><a href="/model-info"><code>/model-info</code></a> model details as JSON</dd></div>
+      <div><dt>POST</dt><dd><code>/predict</code> one case as JSON</dd></div>
+      <div><dt>POST</dt><dd><code>/predict-batch</code> many cases in one call</dd></div>
+      <div><dt>POST</dt><dd><code>/predict-form</code> the web form on the home page</dd></div>
+      <div><dt>GET</dt><dd><a href="/docs"><code>/docs</code></a> interactive API docs</dd></div>
+    </dl>
+  </div>
+
+  <script>
+    var pulse = document.getElementById("pulse");
+    var title = document.getElementById("pulse-title");
+    var detail = document.getElementById("pulse-detail");
+    var raw = document.getElementById("raw");
+
+    function paint(state, head, small, body) {
+      pulse.dataset.state = state;
+      title.textContent = head;
+      detail.textContent = small;
+      raw.textContent = body;
+    }
+
+    function check() {
+      paint("wait", "Checking", "Calling GET /health", "...");
+      var started = performance.now();
+      fetch("/health", { cache: "no-store" })
+        .then(function (reply) { return reply.json().then(function (body) { return { code: reply.status, body: body }; }); })
+        .then(function (got) {
+          var ms = Math.round(performance.now() - started);
+          var well = got.code === 200 && got.body.status === "ok" && got.body.model_loaded === true;
+          paint(well ? "ok" : "bad", well ? "Healthy" : "Needs attention", "HTTP " + got.code + " in " + ms + " ms", JSON.stringify(got.body, null, 2));
+        })
+        .catch(function () { paint("bad", "Unreachable", "The API did not answer", "No response from /health"); });
+    }
+
+    document.getElementById("again").addEventListener("click", check);
+    check();
+  </script>
+{% endblock %}

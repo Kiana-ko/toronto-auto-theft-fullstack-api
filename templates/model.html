@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Model info: Toronto Auto Theft{% endblock %}
+{% block hero %}
+  <h1>Model info</h1>
+  <p class="lede">How the time of day model was trained, what it reads, and how well it scores on rows it never saw.</p>
+{% endblock %}
+{% block stage %}{% endblock %}
+{% block content %}
+  {% set scores = card.test_scores %}
+  {% set labels = {"LOCATION_TYPE": "Location type", "PREMISES_TYPE": "Premises type", "NEIGHBOURHOOD_158": "Neighbourhood", "DIVISION": "Police division", "OCC_DOW": "Day of week", "OCC_YEAR": "Year"} %}
+  <div class="grid">
+    <div class="card">
+      <h2>Model card</h2>
+      <dl class="facts">
+        <div><dt>Model</dt><dd>{{ card.model }}</dd></div>
+        <div><dt>Target</dt><dd><code>{{ card.target }}</code>, one of {{ card.bands|join(", ") }}</dd></div>
+        <div><dt>Training rows</dt><dd>{{ "{:,}".format(card.training_rows) }}</dd></div>
+        <div><dt>Held-out rows</dt><dd>{{ "{:,}".format(scores.test_rows) }}</dd></div>
+        <div><dt>Years covered</dt><dd>{{ card.year_span[0] }} to {{ card.year_span[1] }}</dd></div>
+        <div><dt>Tree depth</dt><dd>{{ card.settings.max_depth or "No limit" }}</dd></div>
+        <div><dt>Min leaf size</dt><dd>{{ card.settings.min_samples_leaf }} rows</dd></div>
+        <div><dt>Random seed</dt><dd>{{ card.settings.random_state }}</dd></div>
+        <div><dt>scikit-learn</dt><dd>{{ card.scikit_learn }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Held-out scores</h2>
+      {% for label, value, top in [("Accuracy", scores.accuracy, true), ("Baseline", scores.always_evening_accuracy, false), ("Macro F1", scores.macro_f1, false)] %}
+      <div class="bar-row {% if top %}top{% endif %}">
+        <span>{{ label }}</span>
+        <div class="bar {% if top %}top{% endif %}"><span style="width: {{ (value * 100)|round(1) }}%"></span></div>
+        <b>{{ "%.3f"|format(value) }}</b>
+      </div>
+      {% endfor %}
+      <hr style="border: 0; border-top: 1px solid var(--line); margin: 18px 0;">
+      <p class="note">Accuracy is the share of held-out rows where the top pick matched the real time band. Baseline is always guessing Evening, the most common band, and the model beats it by {{ ((scores.accuracy - scores.always_evening_accuracy) * 100)|round(1) }} points.</p>
+      <p class="note">Macro F1 gives the four bands equal weight, so it drops when a model leans on the common band.</p>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top: 20px;">
+    <div class="card">
+      <h2>What the model reads</h2>
+      <dl class="facts">
+        {% for feature in card.features %}
+        <div><dt>{{ labels[feature] }}</dt><dd><code>{{ feature }}</code> · {% if feature == "OCC_YEAR" %}{{ year_span[0] }} to {{ year_span[1] }}{% else %}{{ card.category_options[feature]|length }} values{% endif %}</dd></div>
+        {% endfor %}
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Time bands</h2>
+      <div class="chips">
+        {% for band in bands %}<span class="chip">{{ band }} <em>{{ ranges[band] }}</em></span>{% endfor %}
+      </div>
+      <p class="note">Hours use the 24 hour clock and come from the occurrence hour in the police data.</p>
+      <hr style="border: 0; border-top: 1px solid var(--line); margin: 18px 0;">
+      <p class="note">The same details as JSON: <a href="/model-info"><code>GET /model-info</code></a>. Interactive API docs live at <a href="/docs">/docs</a>.</p>
+      <a class="btn" href="/">Back to the predictor</a>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,129 @@
+@baseUrl = http://127.0.0.1:8000
+
+### Health check
+GET {{baseUrl}}/health
+
+> {%
+client.test("health is ok", function () {
+  client.assert(response.status === 200, "expected 200, got " + response.status);
+  client.assert(response.body.status === "ok", "status is not ok");
+  client.assert(response.body.model_loaded === true, "model is not loaded");
+});
+%}
+
+### Model info
+GET {{baseUrl}}/model-info
+
+> {%
+client.test("model info lists the four bands", function () {
+  client.assert(response.status === 200, "expected 200, got " + response.status);
+  client.assert(response.body.target === "time_band", "wrong target");
+  client.assert(response.body.bands.length === 4, "expected 4 bands");
+});
+%}
+
+### Predict one theft
+POST {{baseUrl}}/predict
+Content-Type: application/json
+
+{
+  "LOCATION_TYPE": "Single Home, House (Attach Garage, Cottage, Mobile)",
+  "PREMISES_TYPE": "House",
+  "NEIGHBOURHOOD_158": "Milliken (130)",
+  "DIVISION": "D42",
+  "OCC_DOW": "Wednesday",
+  "OCC_YEAR": 2026
+}
+
+> {%
+client.test("one prediction comes back with probabilities that add up to 1", function () {
+  client.assert(response.status === 200, "expected 200, got " + response.status);
+  const bands = ["Night", "Morning", "Afternoon", "Evening"];
+  client.assert(bands.indexOf(response.body.time_band) !== -1, "unknown time band");
+  const total = bands.reduce((sum, band) => sum + response.body.probabilities[band], 0);
+  client.assert(Math.abs(total - 1) < 0.001, "probabilities add up to " + total);
+});
+%}
+
+### Predict with a division the model never saw (expect 422)
+POST {{baseUrl}}/predict
+Content-Type: application/json
+
+{
+  "LOCATION_TYPE": "Single Home, House (Attach Garage, Cottage, Mobile)",
+  "PREMISES_TYPE": "House",
+  "NEIGHBOURHOOD_158": "Milliken (130)",
+  "DIVISION": "D99",
+  "OCC_DOW": "Wednesday",
+  "OCC_YEAR": 2026
+}
+
+> {%
+client.test("unknown division is rejected", function () {
+  client.assert(response.status === 422, "expected 422, got " + response.status);
+  client.assert(response.body.detail.indexOf("D99") !== -1, "error should name D99");
+});
+%}
+
+### Predict three thefts at once
+POST {{baseUrl}}/predict-batch
+Content-Type: application/json
+
+[
+  {
+    "LOCATION_TYPE": "Single Home, House (Attach Garage, Cottage, Mobile)",
+    "PREMISES_TYPE": "House",
+    "NEIGHBOURHOOD_158": "Milliken (130)",
+    "DIVISION": "D42",
+    "OCC_DOW": "Wednesday",
+    "OCC_YEAR": 2026
+  },
+  {
+    "LOCATION_TYPE": "Single Home, House (Attach Garage, Cottage, Mobile)",
+    "PREMISES_TYPE": "House",
+    "NEIGHBOURHOOD_158": null,
+    "DIVISION": "D33",
+    "OCC_DOW": "Saturday",
+    "OCC_YEAR": 2022
+  },
+  {
+    "LOCATION_TYPE": "Apartment (Rooming House, Condo)",
+    "PREMISES_TYPE": "Apartment",
+    "NEIGHBOURHOOD_158": "Scarborough Village (139)",
+    "DIVISION": "D43",
+    "OCC_DOW": "Thursday",
+    "OCC_YEAR": 2025
+  }
+]
+
+> {%
+client.test("batch returns one prediction per row", function () {
+  client.assert(response.status === 200, "expected 200, got " + response.status);
+  client.assert(response.body.count === 3, "expected count 3, got " + response.body.count);
+  client.assert(response.body.predictions.length === 3, "expected 3 predictions");
+});
+%}
+
+### Home page shows the form
+GET {{baseUrl}}/
+
+> {%
+client.test("home page has the form", function () {
+  client.assert(response.status === 200, "expected 200, got " + response.status);
+  client.assert(response.body.indexOf("<form") !== -1, "no form on the page");
+});
+%}
+
+### Results page after submitting the form
+POST {{baseUrl}}/predict-form
+Content-Type: application/x-www-form-urlencoded
+
+PREMISES_TYPE=House&DIVISION=D42&OCC_DOW=Wednesday&OCC_YEAR=2026
+
+> {%
+client.test("results page shows a verdict", function () {
+  client.assert(response.status === 200, "expected 200, got " + response.status);
+  client.assert(response.body.indexOf('class="verdict"') !== -1, "no verdict on the page");
+  client.assert(response.body.indexOf("Your prediction") !== -1, "not the results page");
+});
+%}
