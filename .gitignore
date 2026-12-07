@@ -5,3 +5,6 @@ __pycache__/
 .DS_Store
 Auto_Theft_Open_Data*.csv
 templates/*_backup.html
+
+.postman/
+postman/globals/
